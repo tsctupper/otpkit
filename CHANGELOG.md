@@ -12,6 +12,11 @@ to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   enrollment, confirmation, sign-in challenges, replay rejection and attempt
   limits. Includes integration tests and production integration boundaries.
 
+### Changed
+
+- Secret generation and HMAC use the supplied byte arrays directly, avoiding extra
+  JavaScript copies of the shared seed. OTP algorithms and defaults are unchanged.
+
 ### Fixed
 
 - `hotp` rejects unsafe numeric counters with `RangeError` instead of silently

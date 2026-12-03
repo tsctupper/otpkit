@@ -42,7 +42,7 @@ export function hotp(secret: Uint8Array, counter: number | bigint, options: Hotp
     c >>= 8n;
   }
 
-  const mac = createHmac(algorithm.toLowerCase(), Buffer.from(secret)).update(counterBytes).digest();
+  const mac = createHmac(algorithm.toLowerCase(), secret).update(counterBytes).digest();
 
   // Dynamic truncation — RFC 4226 §5.3.
   const offset = mac.readUInt8(mac.length - 1) & 0x0f;

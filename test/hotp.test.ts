@@ -56,3 +56,11 @@ test("rejects invalid input with RangeError", () => {
   assert.throws(() => hotp(SECRET, 0, { digits: 6.5 }), RangeError);
   assert.throws(() => hotp(new Uint8Array(0), 0), RangeError);
 });
+
+test("HOTP uses exactly the bytes in the supplied secret view", () => {
+  const storage = new Uint8Array(SECRET.length + 2).fill(0xff);
+  storage.set(SECRET, 1);
+  assert.equal(hotp(storage.subarray(1, -1), 0), "755224");
+  assert.equal(storage[0], 0xff);
+  assert.equal(storage[storage.length - 1], 0xff);
+});

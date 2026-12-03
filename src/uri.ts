@@ -1,4 +1,4 @@
-import { randomBytes } from "node:crypto";
+import { randomFillSync } from "node:crypto";
 import { base32Encode } from "./base32.js";
 import type { OtpAlgorithm } from "./hotp.js";
 
@@ -8,7 +8,8 @@ import type { OtpAlgorithm } from "./hotp.js";
  */
 export function generateSecret(bytes = 20): Uint8Array {
   if (!Number.isInteger(bytes) || bytes < 16) throw new RangeError("secret must be at least 16 bytes");
-  return new Uint8Array(randomBytes(bytes));
+  if (bytes > 0x7fffffff) throw new RangeError("secret exceeds the Node crypto size limit");
+  return randomFillSync(new Uint8Array(bytes));
 }
 
 export interface OtpauthParams {
