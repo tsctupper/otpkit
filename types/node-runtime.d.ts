@@ -19,4 +19,5 @@ declare module "node:crypto" {
   export function createHmac(algorithm: string, key: Uint8Array): HmacState;
   export function timingSafeEqual(left: Uint8Array, right: Uint8Array): boolean;
   export function randomBytes(size: number): OtpBuffer;
+  export function randomFillSync(buffer: Uint8Array): Uint8Array;
 }

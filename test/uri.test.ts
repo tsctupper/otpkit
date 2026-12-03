@@ -51,6 +51,7 @@ test("otpauthURL validates its inputs", () => {
 test("generateSecret enforces the 16-byte floor and produces distinct secrets", () => {
   assert.throws(() => generateSecret(8), RangeError);
   assert.throws(() => generateSecret(19.5), RangeError);
+  assert.throws(() => generateSecret(0x80000000), RangeError);
   assert.equal(generateSecret(32).length, 32);
   assert.equal(generateSecret().length, 20);
   assert.notDeepEqual(generateSecret(), generateSecret());
