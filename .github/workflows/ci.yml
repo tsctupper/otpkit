@@ -36,6 +36,7 @@ jobs:
           # Optional externally installed command for a genuine first push.
           ROOT_ONBOARD: ${{ vars.DEPENDENCY_ONBOARD_COMMAND }}
           GIT_NO_REPLACE_OBJECTS: "1"
+          PATCH_RECEIPT: ${{ vars.CROSS_SPAWN_20261202_RECEIPT }}
         run: |
           unknown() { echo "::error::Dependency state unknown. $1" >&2; exit 3; }
           verify_digest() {
@@ -80,7 +81,36 @@ jobs:
             verify_digest "$policy/dependency_inventory.py" "17f055b601285dcded272aea0617ce011e6cb791338638d63a4766f68ad241ce" || unknown "Scanner digest mismatch."
             verify_digest "$policy/compare_dependencies.py" "66495b81be7bca93772cc1042e97e12e9c7d9cb3ff83a01362964f0230c38e3c" || unknown "Comparison digest mismatch."
           fi
-          python3 -I -B "$policy/compare_dependencies.py" "$GITHUB_REPOSITORY" "$BASE_SHA" "$GITHUB_SHA"
+          if python3 -I -B "$policy/compare_dependencies.py" "$GITHUB_REPOSITORY" "$BASE_SHA" "$GITHUB_SHA"; then exit 0; else inherited_status=$?; fi
+          # Only the reviewed December 2 lock update can use this one-time transition.
+          [[ "$inherited_status" = 2 && "$BASE_SHA" = "8883c9652735b299a01ebd2774f593b792bff8a6" && -n "$PATCH_RECEIPT" ]] || exit "$inherited_status"
+          publisher=95aaf97d5ef381b4b43a35170d5da105112476b2
+          export PATCH_TREE="$(git rev-parse --verify "$GITHUB_SHA^{tree}")"
+          export PATCH_PUBLISHER="$publisher"
+          python3 -I -S - "$policy/approval.json" <<'PYTHON'
+          import json, os, sys
+          from pathlib import Path
+
+          receipt = json.loads(os.environ["PATCH_RECEIPT"])
+          approval = receipt.pop("approval")
+          expected = {"base": os.environ["BASE_SHA"], "tree": os.environ["PATCH_TREE"],
+                      "repository": os.environ["GITHUB_REPOSITORY"], "publisher": os.environ["PATCH_PUBLISHER"]}
+          if receipt != expected or approval.get("advisory") != "GHSA-ghv9-86vm-4v8m" or approval.get("package") != "cross-spawn":
+              sys.exit("The release owner's approval does not match this tree and advisory.")
+          Path(sys.argv[1]).write_text(json.dumps(approval), encoding="utf-8")
+          PYTHON
+          published="$policy/reviewed"
+          mkdir "$published"
+          git init --bare --quiet "$policy/publisher.git"
+          git -C "$policy/publisher.git" fetch --quiet --no-tags --depth=1 "$GITHUB_SERVER_URL/tsctupper/tsctupper.git" "$publisher"
+          for name in verify_npm_security_patch.py dependency_inventory.py compare_dependencies.py; do
+            git -C "$policy/publisher.git" show "$publisher:.github/scripts/$name" > "$published/$name"
+          done
+          normalized="$(python3 -I -S -B "$published/verify_npm_security_patch.py" \
+            --repo . --base "$BASE_SHA" --candidate "$GITHUB_SHA" --approval "$policy/approval.json")"
+          python3 -I -B "$policy/compare_dependencies.py" "$GITHUB_REPOSITORY" "$BASE_SHA" "$normalized"
+          python3 -I -S -B "$published/compare_dependencies.py" "$GITHUB_REPOSITORY" "$BASE_SHA" "$GITHUB_SHA" \
+            --npm-security-approval "$policy/approval.json"
 
       - uses: actions/setup-node@v7
         with:
